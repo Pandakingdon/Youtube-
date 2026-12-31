@@ -14,24 +14,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch Trending Music & Fresh Viral Hooks
+      - name: Fetch India Music & Viral Gen Z Songs
         env:
           YT_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
-          SINCE=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
-
-          # 1. Trending full songs in India (default hook: 30s)
+          # 1. Most popular music videos in India (low quota cost)
           curl -s "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&regionCode=IN&videoCategoryId=10&maxResults=25&key=$YT_KEY" \
-          | jq '[.items[] | {id: .id, title: .snippet.title, channel: .snippet.channelTitle, hook: 30}]' > trending.json
+          | jq '[.items[] | {id: .id, title: .snippet.title, channel: .snippet.channelTitle, hook: 30, tag: "India Top"}]' > popular.json
 
-          # 2. Recent viral Reels/Shorts audio hooks (filters out reaction/compilation spam, default hook: 12s)
-          curl -s "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&regionCode=IN&maxResults=25&order=date&publishedAfter=${SINCE}&q=reels%20audio%20OR%20trending%20hook%20india&key=$YT_KEY" \
-          | jq '[.items[] | select(.snippet.title | test("reaction|compilation|review| roast"; "i") | not) | {id: .id.videoId, title: .snippet.title, channel: .snippet.channelTitle, hook: 12}]' > memes.json
+          # 2. Viral Gen Z / Reels music uploads (1 search call)
+          curl -s "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&regionCode=IN&maxResults=25&order=viewCount&q=viral%20gen%20z%20songs%20reels%20music&key=$YT_KEY" \
+          | jq '[.items[] | {id: .id.videoId, title: .snippet.title, channel: .snippet.channelTitle, hook: 20, tag: "Gen Z / Reels"}]' > genz.json
 
-      - name: Commit updated JSON files
+          # Merge and deduplicate by video id into trending.json
+          jq -s 'add | unique_by(.id)' popular.json genz.json > trending.json
+          rm -f popular.json genz.json
+
+      - name: Commit trending.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add trending.json memes.json
-          git commit -m "Auto-update trending songs and hooks" || exit 0
+          git add trending.json
+          git commit -m "Auto-update viral songs catalog" || exit 0
           git push
