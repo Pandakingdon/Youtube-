@@ -1,0 +1,35 @@
+name: Update Trending Songs
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # Runs daily at 8:30 AM IST
+  workflow_dispatch:    # Lets you run it manually anytime
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Trending Music & Viral Reels Memes
+        env:
+          YT_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          # 1. Top Trending Full Songs in India
+          curl -s "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&regionCode=IN&videoCategoryId=10&maxResults=20&key=$YT_KEY" \
+          | jq '[.items[] | {id: .id, title: .snippet.title, channel: .snippet.channelTitle}]' > trending.json
+
+          # 2. Viral Instagram Reels Audio & Meme Sounds (India)
+          curl -s "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&regionCode=IN&maxResults=20&order=viewCount&q=trending%20instagram%20reels%20meme%20audio%20india&key=$YT_KEY" \
+          | jq '[.items[] | {id: .id.videoId, title: .snippet.title, channel: .snippet.channelTitle}]' > memes.json
+
+      - name: Commit updated JSON files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add trending.json memes.json
+          git commit -m "Auto-update trending songs and memes" || exit 0
+          git push
