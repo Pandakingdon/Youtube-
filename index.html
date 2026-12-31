@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PandaKing Pulse</title>
+  <title>PandaKing Pulse — Viral Songs</title>
   <style>
     :root {
       --bg: #09090e;
@@ -32,7 +32,6 @@
       font-size: 13px;
       cursor: pointer;
     }
-    button.active { background: var(--accent); }
     button.accent2 { background: var(--accent2); }
     .stage {
       position: relative;
@@ -78,42 +77,40 @@
       justify-content: space-between;
       gap: 10px;
     }
-    /* Minimal embed box for playback compatibility */
     .yt-wrap {
-      width: 2px;
-      height: 2px;
+      width: 120px;
+      height: 68px;
+      border-radius: 8px;
       overflow: hidden;
-      opacity: 0.01;
-      pointer-events: none;
+      flex: 0 0 auto;
     }
   </style>
 </head>
 <body>
   <div class="row">
-    <button class="active" id="tab-songs" onclick="switchFeed('trending.json', this)">Songs</button>
-    <button id="tab-memes" onclick="switchFeed('memes.json', this)">Viral Hooks</button>
     <button class="accent2" onclick="playBestPart()">Best Part</button>
     <button onclick="skipBy(15)">+15s</button>
     <button onclick="saveCurrentAsHook()">Save Hook Here</button>
+    <button onclick="loadSongs()">Refresh List</button>
   </div>
 
   <div class="stage">
     <canvas id="viz" width="900" height="230"></canvas>
     <div class="overlay">
-      <div class="title" id="nowTitle">Pick a song or hook</div>
-      <div class="meta" id="nowMeta">Visualizer audio mode · Auto-jumps to hook</div>
+      <div class="title" id="nowTitle">Pick a viral song</div>
+      <div class="meta" id="nowMeta">Full song playback · Visualizer mode</div>
     </div>
   </div>
 
   <div id="list">Loading...</div>
 
   <div class="dock">
-    <div style="font-size:12px;color:var(--muted)" id="statusText">Ready</div>
+    <div class="yt-wrap"><div id="player"></div></div>
+    <div style="font-size:12px;color:var(--muted);flex:1;min-width:0" id="statusText">Ready</div>
     <div class="row" style="margin:0">
       <button onclick="togglePlay()">Play / Pause</button>
       <button onclick="nextTrack()">Next</button>
     </div>
-    <div class="yt-wrap"><div id="player"></div></div>
   </div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
@@ -121,7 +118,6 @@
     const HOOK_STORAGE_KEY = "pandaking_custom_hooks_v1";
     let player = null;
     let apiReady = false;
-    let currentFeed = "trending.json";
     let tracks = [];
     let currentIndex = 0;
     let phase = 0;
@@ -171,21 +167,18 @@
     }
     drawVisualizer();
 
-    async function switchFeed(file, btn) {
-      currentFeed = file;
-      document.getElementById("tab-songs").classList.toggle("active", file === "trending.json");
-      document.getElementById("tab-memes").classList.toggle("active", file === "memes.json");
+    async function loadSongs() {
       const list = document.getElementById("list");
       list.textContent = "Loading...";
       try {
-        const res = await fetch(`${file}?t=${Date.now()}`);
+        const res = await fetch(`trending.json?t=${Date.now()}`);
         if (!res.ok) throw new Error("Missing JSON");
         tracks = await res.json();
         currentIndex = 0;
         renderList();
       } catch {
         tracks = [];
-        list.textContent = `No ${file} yet. Run Update Trending Songs in Actions.`;
+        list.textContent = "No trending.json yet. Run Update Trending Songs in Actions.";
       }
     }
 
@@ -199,7 +192,7 @@
         div.innerHTML = `
           <div style="min-width:0">
             <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.title}</div>
-            <div class="meta">${t.channel || ""}</div>
+            <div class="meta">${t.channel || ""} · ${t.tag || "Song"}</div>
           </div>
           <div class="meta">Hook ${hook}s</div>
         `;
@@ -250,11 +243,11 @@
       if (apiReady) return;
       apiReady = true;
       player = new YT.Player("player", {
-        height: "2",
-        width: "2",
+        height: "68",
+        width: "120",
         playerVars: { playsinline: 1, rel: 0 },
         events: {
-          onReady: () => switchFeed("trending.json", document.getElementById("tab-songs")),
+          onReady: () => loadSongs(),
           onStateChange: (e) => {
             if (e.data === YT.PlayerState.ENDED) nextTrack();
           }
